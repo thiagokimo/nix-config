@@ -156,7 +156,7 @@ A host that lists a feature no file defines fails evaluation with an error that 
 
 ### Continuous Integration (`.github/workflows/nix-ci.yml`)
 
-Every push to `main` runs on the self-hosted runner on `t14s`: it checks formatting with `nix fmt` and evaluates every flake check with `nix flake check --no-build`. The workflow has no `pull_request` trigger, so code from forks never runs on that machine.
+Every push to `main` runs on the self-hosted runner on `t14s`: it checks formatting with `nix fmt` and evaluates every flake check with `nix flake check --no-build`. The workflow has no `pull_request` trigger, so code from forks never runs on that machine. A second workflow, `flake-update.yml`, updates the flake inputs on GitHub's runners (see [Updating the Flake Inputs](#updating-the-flake-inputs)).
 
 ### Package Channels & Overlays
 
@@ -196,13 +196,9 @@ It's a script rather than a zsh alias, so it also runs in a non-interactive SSH 
 
 ### Updating the Flake Inputs
 
-`flake.lock` is shared by every host, so it changes in one place, through a PR, and reaches the other hosts with `sysup`. `flakeup`, run on a laptop with `main` checked out:
+`flake.lock` is shared by every host, so it changes in one place, through a PR, and reaches the other hosts with `sysup`. A workflow (`.github/workflows/flake-update.yml`) runs `nix flake update` every Monday on GitHub's runners, and opens or updates an "Updates flake" PR on the `flake-update` branch listing the inputs that changed. It can also be started by hand: `gh workflow run flake-update.yml`.
 
-1. `nix flake update`, stopping if no input changed
-2. `nix flake check --no-build`, as in CI, and `nh os build` of the host it runs on, which lists the package changes
-3. Commits `flake.lock` as "Updates flake" on a `flake-update-<date>` branch, then asks before pushing it and opening a PR that lists the updated inputs
-
-The checkout stays on that branch. `sysup --update` runs `flakeup` and then switches the host to the new lock, to try it before merging. Once the PR is merged, `git switch main` there, and `sysup` on every host.
+PRs get no checks, so to try one before merging, check it out on a laptop and switch to it: `gh pr checkout <number> && sysup`. Once it's merged, `git switch main` there, and `sysup` on every host.
 
 ---
 
@@ -255,7 +251,7 @@ System capabilities provided by features:
   PipeWire with WirePlumber session management, 32-bit ALSA support, PulseAudio emulation (`pactl`) and JACK, plus `wiremix` and `pavucontrol` as mixers.
 - **Bluetooth (`features/bluetooth.nix`)**: Powered on at boot, with `bluetui` in the terminal and the blueman applet on the desktop.
 - **Firmware (`features/firmware`)**: `fwupd` with a `firmware-update` helper (`fwup` alias) that refreshes metadata, checks and installs updates, and `sysup`, which pulls this repository, rebuilds NixOS and Home Manager and then installs firmware updates without rebooting. It's a script, so it also runs over SSH: `ssh -tA t14s sysup`.
-- **painel (`features/painel`)**: My terminal home screen, from [nix-painel](https://github.com/thiagokimo/nix-painel): tools, scripts (`sysup`, `flakeup`, firmware checks), projects and links in one place. Its config is generated here, in the Stylix colors with the host's accent, and it opens in kitty on the first workspace when Hyprland starts. Chrome's startup, home and new tab page is painel's start page, which nix-painel writes from the same settings: the same panels, prompt and keys, with tools, scripts and projects opening in kitty through `launch:` links that only run what painel lists. Only Chrome's policies live here.
+- **painel (`features/painel`)**: My terminal home screen, from [nix-painel](https://github.com/thiagokimo/nix-painel): tools, scripts (`sysup`, firmware checks), projects and links in one place. Its config is generated here, in the Stylix colors with the host's accent, and it opens in kitty on the first workspace when Hyprland starts. Chrome's startup, home and new tab page is painel's start page, which nix-painel writes from the same settings: the same panels, prompt and keys, with tools, scripts and projects opening in kitty through `launch:` links that only run what painel lists. Only Chrome's policies live here.
 - **GitHub Actions Runners (`features/github-runners.nix`)**:
   One runner service per repository. On `t14`, a timer checks every 2 minutes whether `t14s` is reachable over Tailscale, starts the ephemeral standby runners after 10 minutes of outage, and stops them once `t14s` returns, without interrupting a running job.
 - **Watchdog (`features/watchdog.nix`)**:
@@ -356,7 +352,7 @@ Translucent kitty (`0.9` opacity) with powerline tabs and a cursor trail. `ssh` 
 ├── overlays/                  # Nixpkgs overlays (stable packages, local packages)
 ├── pkgs/                      # Custom local package definitions
 ├── assets/                    # Avatar shown by Noctalia
-└── .github/workflows/         # Flake CI on the self-hosted t14s runner
+└── .github/workflows/         # Flake CI on the self-hosted t14s runner, weekly flake update
 ```
 
 ---

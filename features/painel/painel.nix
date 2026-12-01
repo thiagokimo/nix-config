@@ -93,20 +93,6 @@ in {
             pause = true;
           }
           {
-            name = "sysup-update";
-            alias = "suu";
-            desc = "flakeup first, then sysup";
-            cmd = ["sysup" "--update"];
-            pause = true;
-          }
-          {
-            name = "flakeup";
-            alias = "fu";
-            desc = "update the inputs through a PR";
-            cmd = ["flakeup"];
-            pause = true;
-          }
-          {
             name = "firmware";
             alias = "fw";
             desc = "check for firmware updates";
