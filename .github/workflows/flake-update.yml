@@ -1,0 +1,32 @@
+name: Update Flake Inputs
+
+# Opens a PR that updates flake.lock, every Monday or when started by hand.
+# It runs on GitHub's runners, not t14s: it's only started by the schedule or
+# by me, never by a fork, and the downloads don't depend on the home
+# connection. PRs get no checks (see nix-ci.yml); CI runs once it's merged.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: Update flake.lock
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Install Nix
+        uses: DeterminateSystems/determinate-nix-action@v3
+
+      - name: Update flake.lock
+        uses: DeterminateSystems/update-flake-lock@v29
+        with:
+          branch: flake-update
+          commit-msg: Updates flake
+          pr-title: Updates flake
