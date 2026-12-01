@@ -156,7 +156,7 @@ A host that lists a feature no file defines fails evaluation with an error that 
 
 ### Continuous Integration (`.github/workflows/nix-ci.yml`)
 
-Every push to `main` runs on the self-hosted runner on `t14s`: it checks formatting with `nix fmt` and evaluates every flake check with `nix flake check --no-build`. The workflow has no `pull_request` trigger, so code from forks never runs on that machine. A second workflow, `flake-update.yml`, updates the flake inputs on GitHub's runners (see [Updating the Flake Inputs](#updating-the-flake-inputs)).
+Every push to `main` runs on the self-hosted runner on `t14s`: it checks formatting with `nix fmt` and evaluates every flake check with `nix flake check --no-build`. The workflow has no `pull_request` trigger, so code from forks never runs on that machine.
 
 ### Package Channels & Overlays
 
@@ -196,9 +196,17 @@ It's a script rather than a zsh alias, so it also runs in a non-interactive SSH 
 
 ### Updating the Flake Inputs
 
-`flake.lock` is shared by every host, so it changes in one place, through a PR, and reaches the other hosts with `sysup`. A workflow (`.github/workflows/flake-update.yml`) runs `nix flake update` every Monday on GitHub's runners, and opens or updates an "Updates flake" PR on the `flake-update` branch listing the inputs that changed. It can also be started by hand: `gh workflow run flake-update.yml`.
+`flake.lock` is shared by every host, so it changes in one place, by hand, through a PR, and reaches the other hosts with `sysup`. On a laptop with `main` checked out:
 
-PRs get no checks, so to try one before merging, check it out on a laptop and switch to it: `gh pr checkout <number> && sysup`. Once it's merged, `git switch main` there, and `sysup` on every host.
+```sh
+git switch -c flake-update-$(date +%F)
+nix flake update                     # run it again if a download times out
+nix flake check --no-build && nh os build .
+git commit -m "Updates flake" flake.lock
+sysup                                # try it on this host before the PR
+```
+
+Then push the branch and open the PR. Once it's merged, `git switch main` there, and `sysup` on every host.
 
 ---
 
@@ -352,7 +360,7 @@ Translucent kitty (`0.9` opacity) with powerline tabs and a cursor trail. `ssh` 
 ├── overlays/                  # Nixpkgs overlays (stable packages, local packages)
 ├── pkgs/                      # Custom local package definitions
 ├── assets/                    # Avatar shown by Noctalia
-└── .github/workflows/         # Flake CI on the self-hosted t14s runner, weekly flake update
+└── .github/workflows/         # Flake CI on the self-hosted t14s runner
 ```
 
 ---

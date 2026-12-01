@@ -1,7 +1,7 @@
 # firmware-update, a helper around fwupdmgr; sysup, which brings a host up to
 # date: pulls this repository, rebuilds NixOS and Home Manager, then installs
-# firmware updates. The flake inputs are updated by a scheduled workflow
-# (.github/workflows/flake-update.yml), through a PR.
+# firmware updates. The flake inputs are updated by hand, through a PR (see
+# the README).
 # sysup is a script rather than an alias so it also runs over SSH
 # (`ssh -tA t14s sysup`), where zsh aliases don't load.
 {config, ...}: let
