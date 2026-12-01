@@ -35,7 +35,7 @@
       url = "github:nix-community/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # painel, my terminal home screen, see features/painel.nix.
+    # painel, my terminal home screen, see features/painel/painel.nix.
     painel = {
       url = "github:thiagokimo/nix-painel";
       inputs.nixpkgs.follows = "nixpkgs";
