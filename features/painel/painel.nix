@@ -17,7 +17,11 @@
   # The host that lists a feature, to link to the service it runs.
   hostWith = feature: lib.head (lib.attrNames (lib.filterAttrs (_: host: lib.elem feature host.features) vars.hosts));
 in {
-  flake.modules.homeManager.painel = {config, ...}: let
+  flake.modules.homeManager.painel = {
+    config,
+    pkgs,
+    ...
+  }: let
     c = config.lib.stylix.colors;
     hex = name: "#${c.${name}}";
   in {
@@ -30,6 +34,7 @@ in {
         host = config.host.name;
 
         theme = {
+          bg = hex "base00"; # the start page's background
           fg = hex "base05";
           fg_bright = hex "base07";
           muted = "#${mix c.base03 c.base04 0.4}";
@@ -109,6 +114,10 @@ in {
             pause = true;
           }
         ];
+
+        # Where the start page opens tools, scripts and projects, and its font.
+        terminal = ["${pkgs.kitty}/bin/kitty" "-e"];
+        font = config.stylix.fonts.monospace.name;
 
         projects = {
           roots = ["~/Projects"];
