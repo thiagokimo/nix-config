@@ -82,16 +82,17 @@ The flake follows the dendritic pattern on top of [flake-parts](https://flake.pa
 
 ```mermaid
 graph TD
-    Inputs["Inputs<br/>Determinate Systems nixpkgs, home-manager,<br/>nixvim, stylix, noctalia, nixos-hardware,<br/>nix-wallpapers"] --> Flake
+    Inputs["Inputs<br/>Determinate Systems nixpkgs (weekly and stable),<br/>flake-parts, import-tree, home-manager, nixvim,<br/>stylix, noctalia, painel, nixos-hardware,<br/>nix-flatpak, nix-wallpapers"] --> Flake
     Flake["flake.nix<br/>flake-parts mkFlake"]
 
     subgraph FlakeLevel ["Flake-level modules"]
         VarsOpt["modules/flake/vars.nix<br/>declares the typed vars option"]
         Vars["vars.nix<br/>user, app defaults, feature sets"]
         subgraph Features ["features/ (loaded by import-tree)"]
-            BaseF["base, on every host:<br/>ai, audio, bluetooth, cli, core, docker,<br/>firmware, kanata, nvim, ssh, stylix, tailscale, zsh"]
-            LaptopF["laptop, on framework and t14:<br/>desktop, gaming, hyprland, ssh-agent"]
-            ServerF["per host:<br/>github-runners on t14s and t14 (standby),<br/>failure-alerts on t14s and pi,<br/>ssh-agent on t14s,<br/>monitoring on pi"]
+            BaseF["base, on every host:<br/>cli, core, firmware, nvim, ssh,<br/>stylix, tailscale, zsh"]
+            LaptopF["laptop, on framework and t14:<br/>ai, audio, bluetooth, desktop, docker, gaming,<br/>hyprland, kanata, painel, ssh-agent"]
+            ServerF["per host:<br/>t14s: ai, docker, failure-alerts, github-runners,<br/>jellyfin, ssh-agent, watchdog<br/>t14: github-runners (standby)<br/>pi: failure-alerts, monitoring, watchdog"]
+            PausedF["paused, on no host:<br/>adguard, proxy"]
         end
         subgraph Hosts ["hosts/ (loaded by import-tree)"]
             HostFiles["hosts/framework, t14, t14s, pi<br/>each machine: system, display, accent,<br/>features from the feature sets,<br/>and its own NixOS module"]
@@ -105,6 +106,7 @@ graph TD
     BaseF -->|define| FlakeModules
     LaptopF -->|define| FlakeModules
     ServerF -->|define| FlakeModules
+    PausedF -.->|define| FlakeModules
     FlakeModules["flake.modules<br/>nixos.* and homeManager.*"]
 
     VarsOpt -->|config.vars| HostsMod
@@ -114,15 +116,20 @@ graph TD
         NixOS["nixosConfigurations<br/>framework, t14, t14s, pi"]
         HomeM["homeConfigurations<br/>thiago@host"]
         Checks["checks<br/>Alejandra and builds"]
+        PerSystem["packages, overlays,<br/>formatter, devShell"]
     end
 
     HostsMod --> NixOS
     HostsMod --> HomeM
     HostsMod --> Checks
+    Flake -->|pkgs/, overlays/| PerSystem
 
     Colors["lib/colors.nix<br/>hex to RGB, color mixing"]
+    Monitoring["lib/monitoring.nix<br/>Gatus check helpers"]
     BaseF -.->|fastfetch colors| Colors
-    LaptopF -.->|kitty SSH colors| Colors
+    LaptopF -.->|kitty SSH and painel colors| Colors
+    ServerF -.->|jellyfin, monitoring| Monitoring
+    PausedF -.->|adguard| Monitoring
 
     style Flake fill:#7daea3,stroke:#3c3836,stroke-width:2px,color:#282828
     style VarsOpt fill:#7daea3,stroke:#3c3836,stroke-width:1px,color:#282828
@@ -131,12 +138,15 @@ graph TD
     style BaseF fill:#89b482,stroke:#3c3836,stroke-width:1px,color:#282828
     style LaptopF fill:#89b482,stroke:#3c3836,stroke-width:1px,color:#282828
     style ServerF fill:#89b482,stroke:#3c3836,stroke-width:1px,color:#282828
+    style PausedF fill:#a89984,stroke:#3c3836,stroke-width:1px,color:#282828,stroke-dasharray:4
     style FlakeModules fill:#89b482,stroke:#3c3836,stroke-width:2px,color:#282828
     style HostsMod fill:#a9b665,stroke:#3c3836,stroke-width:2px,color:#282828
     style Colors fill:#d8a657,stroke:#3c3836,stroke-width:1px,color:#282828
+    style Monitoring fill:#d8a657,stroke:#3c3836,stroke-width:1px,color:#282828
     style NixOS fill:#d3869b,stroke:#3c3836,stroke-width:2px,color:#282828
     style HomeM fill:#e78a4e,stroke:#3c3836,stroke-width:2px,color:#282828
     style Checks fill:#d8a657,stroke:#3c3836,stroke-width:2px,color:#282828
+    style PerSystem fill:#d8a657,stroke:#3c3836,stroke-width:2px,color:#282828
 ```
 
 ### Building the Hosts (`modules/flake/hosts.nix`)
