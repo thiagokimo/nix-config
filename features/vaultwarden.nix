@@ -228,15 +228,172 @@ in {
         ssh -t ${backup} 'sudo systemctl start vaultwarden-backup-pull && sudo ls -l /var/backup/vaultwarden-${server}/latest/'
       '';
     };
+
+    # vwrestore-test: proves the backup is a working vault, every few months.
+    # Backs up now, copies the backup host's latest/ into memory, starts a
+    # throwaway Vaultwarden on it (the same package the server runs: both come
+    # from this flake's nixpkgs) and logs in with the Bitwarden CLI: master
+    # password, then the authenticator code. Checks the integrity of the
+    # database, that every item and folder decrypts and every attachment
+    # downloads and decrypts. Everything is deleted on exit, Ctrl-C included.
+    #
+    # It runs on https://localhost with a certificate made for the run: the
+    # Bitwarden clients refuse plain HTTP, even on localhost. The CLI keeps its
+    # state with the copy, so the real Bitwarden setup is never touched, and
+    # login only goes ahead once the CLI points at the throwaway server.
+    restorePort = 8223;
+    staged = "/tmp/vwrestore-test.tgz";
+    vwrestore-test = pkgs.writeShellApplication {
+      name = "vwrestore-test";
+      runtimeInputs = [
+        vwbackup
+        pkgs.bitwarden-cli
+        pkgs.coreutils
+        pkgs.curl
+        pkgs.file
+        pkgs.gnutar
+        pkgs.gzip
+        pkgs.jq
+        pkgs.openssh
+        pkgs.openssl
+        pkgs.sqlite
+        pkgs.vaultwarden
+      ];
+      text = ''
+        umask 077
+        dir=$(mktemp -d "''${XDG_RUNTIME_DIR:?}/vwrestore-test.XXXXXX")
+        url=https://localhost:${toString restorePort}
+        server_pid=
+        export BITWARDENCLI_APPDATA_DIR=$dir/bw
+        export NODE_EXTRA_CA_CERTS=$dir/tls/cert.pem
+
+        cleanup() {
+          bw logout >/dev/null 2>&1 || true
+          if [ -n "$server_pid" ]; then
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+          fi
+          rm -rf "$dir"
+          echo "Deleted $dir."
+        }
+        trap cleanup EXIT
+
+        if (exec 3<>/dev/tcp/127.0.0.1/${toString restorePort}) 2>/dev/null; then
+          echo "Port ${toString restorePort} is taken; stop what runs there first." >&2
+          exit 1
+        fi
+
+        echo "== Backing up now, so the copy matches the vault as it is"
+        vwbackup
+
+        echo "== Copying ${backup}'s latest/ into $dir"
+        # The backup is root-only, so it's packed in ${backup}'s /tmp for the
+        # moment it takes to copy it, readable only by this user.
+        ssh -t ${backup} "sudo sh -c 'umask 077 && tar -C /var/backup/vaultwarden-${server}/latest -czf ${staged} . && chown \"\$SUDO_USER\" ${staged}'"
+        mkdir "$dir/data"
+        ssh ${backup} "cat ${staged} && rm ${staged}" | tar -xzf - -C "$dir/data"
+        chmod 700 "$dir/data"
+
+        db() { sqlite3 -readonly "file:$dir/data/db.sqlite3?mode=ro" "$@"; }
+        integrity=$(db 'pragma integrity_check')
+        items=$(db 'select count(*) from ciphers where deleted_at is null')
+        folders=$(db 'select count(*) from folders')
+        attachments=$(db 'select count(*) from attachments a join ciphers c on c.uuid = a.cipher_uuid where c.deleted_at is null')
+        twofactor=$(db 'select count(*) from twofactor where enabled = 1')
+        echo "Database: integrity $integrity; $items items, $folders folders, $attachments attachments, $twofactor two-step login method(s)"
+        db 'select atype, count(*) from ciphers where deleted_at is null group by atype' |
+          sed 's/^1|/  logins: /; s/^2|/  secure notes: /; s/^3|/  cards: /; s/^4|/  identities: /; s/^5|/  SSH keys: /'
+        [ "$integrity" = ok ] || { echo "The database is damaged." >&2; exit 1; }
+
+        echo "== Starting a throwaway Vaultwarden on $url"
+        mkdir "$dir/tls"
+        openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
+          -subj /CN=localhost -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+          -keyout "$dir/tls/key.pem" -out "$dir/tls/cert.pem" 2>/dev/null
+        env DATA_FOLDER="$dir/data" WEB_VAULT_ENABLED=false \
+          ROCKET_ADDRESS=127.0.0.1 ROCKET_PORT=${toString restorePort} DOMAIN="$url" \
+          ROCKET_TLS="{certs=\"$dir/tls/cert.pem\",key=\"$dir/tls/key.pem\"}" \
+          SIGNUPS_ALLOWED=false INVITATIONS_ALLOWED=false DISABLE_ICON_DOWNLOAD=true \
+          vaultwarden >"$dir/server.log" 2>&1 &
+        server_pid=$!
+        for _ in $(seq 60); do
+          curl -sf --cacert "$dir/tls/cert.pem" "$url/alive" >/dev/null && break
+          kill -0 "$server_pid" 2>/dev/null || break
+          sleep 0.5
+        done
+        if ! curl -sf --cacert "$dir/tls/cert.pem" "$url/alive" >/dev/null; then
+          echo "The server didn't start:" >&2
+          tail -20 "$dir/server.log" >&2
+          exit 1
+        fi
+
+        echo "== Logging in with the Bitwarden CLI"
+        bw config server "$url" >/dev/null
+        if [ "$(bw status | jq -r .serverUrl)" != "$url" ]; then
+          echo "The CLI doesn't point at $url; not logging in." >&2
+          exit 1
+        fi
+        echo "Email, master password, then the current authenticator code (not the recovery code: it turns two-step login off)."
+        BW_SESSION=$(bw login --raw)
+        export BW_SESSION
+        bw sync >/dev/null
+
+        bw list items >"$dir/items.json"
+        got_items=$(jq length "$dir/items.json")
+        got_folders=$(bw list folders | jq '[.[] | select(.id != null)] | length')
+        mkdir "$dir/att"
+        jq -r '.[] | select(.attachments) | .id as $i | .attachments[] | "\($i) \(.id)"' "$dir/items.json" |
+          while read -r item id; do
+            bw get attachment "$id" --itemid "$item" --output "$dir/att/" </dev/null >/dev/null
+          done
+        got_attachments=$(find "$dir/att" -type f | wc -l)
+
+        echo "== Result"
+        failed=0
+        check() {
+          if [ "$2" = "$3" ]; then
+            echo "  ok    $1: $3"
+          else
+            echo "  FAIL  $1: $3 decrypted, $2 in the database"
+            failed=1
+          fi
+        }
+        check items "$items" "$got_items"
+        check folders "$folders" "$got_folders"
+        check attachments "$attachments" "$got_attachments"
+        if [ "$got_attachments" -gt 0 ]; then
+          echo "  attachment types:"
+          find "$dir/att" -type f -exec file -b {} + | sort | uniq -c | sed 's/^/    /'
+        fi
+        if [ "$twofactor" -gt 0 ]; then
+          echo "  ok    two-step login is on in this copy, and the login needed the code"
+        else
+          echo "  note  no two-step login in this copy"
+        fi
+        if [ "$failed" = 0 ]; then
+          echo "The restore works. Note it in the homelab docs (backups.md, history.md)."
+        else
+          echo "The restore is incomplete." >&2
+          exit 1
+        fi
+      '';
+    };
   in
     lib.mkIf (servers != {} && backups != {}) {
-      home.packages = [vwbackup];
+      home.packages = [vwbackup vwrestore-test];
       programs.painel.settings.scripts = lib.mkAfter [
         {
           name = "vwbackup";
           alias = "vb";
           desc = "back the vault up now";
           cmd = ["vwbackup"];
+          pause = true;
+        }
+        {
+          name = "vwrestore-test";
+          alias = "vr";
+          desc = "prove the vault backup restores";
+          cmd = ["vwrestore-test"];
           pause = true;
         }
       ];
