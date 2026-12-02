@@ -209,6 +209,39 @@ in {
     };
   };
 
+  # vwbackup, on the laptops: backs the vault up now instead of waiting for
+  # the night. The Vaultwarden host copies it, and the vaultwarden-backup host
+  # pulls that copy at once and lists it. Over SSH with the laptop's agent;
+  # each host asks for the sudo password. painel lists it with the scripts.
+  flake.modules.homeManager.painel = {pkgs, ...}: let
+    backups = lib.filterAttrs (_: host: builtins.elem "vaultwarden-backup" host.features) vars.hosts;
+    server = lib.head (lib.attrNames servers);
+    backup = lib.head (lib.attrNames backups);
+
+    vwbackup = pkgs.writeShellApplication {
+      name = "vwbackup";
+      runtimeInputs = [pkgs.openssh];
+      text = ''
+        echo "Copying the vault on ${server}..."
+        ssh -t ${server} sudo systemctl start backup-vaultwarden
+        echo "Pulling the copy to ${backup}..."
+        ssh -t ${backup} 'sudo systemctl start vaultwarden-backup-pull && sudo ls -l /var/backup/vaultwarden-${server}/latest/'
+      '';
+    };
+  in
+    lib.mkIf (servers != {} && backups != {}) {
+      home.packages = [vwbackup];
+      programs.painel.settings.scripts = lib.mkAfter [
+        {
+          name = "vwbackup";
+          alias = "vb";
+          desc = "back the vault up now";
+          cmd = ["vwbackup"];
+          pause = true;
+        }
+      ];
+    };
+
   # Gatus, on the monitoring host, checks every host that lists this feature,
   # through tailscale serve as the apps reach it.
   flake.modules.nixos.monitoring = {
