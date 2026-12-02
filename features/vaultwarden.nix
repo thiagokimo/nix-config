@@ -338,9 +338,15 @@ in {
         export BW_SESSION
         bw sync >/dev/null
 
-        bw list items >"$dir/items.json"
+        # bw list items leaves archived items out; they're asked for apart.
+        bw list items >"$dir/active.json"
+        bw list items --archived >"$dir/archived.json"
+        jq -s add "$dir/active.json" "$dir/archived.json" >"$dir/items.json"
         got_items=$(jq length "$dir/items.json")
-        got_folders=$(bw list folders | jq '[.[] | select(.id != null)] | length')
+        got_archived=$(jq length "$dir/archived.json")
+        # The list ends with "No Folder", which isn't one: its id is empty
+        # (null in older CLIs).
+        got_folders=$(bw list folders | jq '[.[] | select(.id != null and .id != "")] | length')
         mkdir "$dir/att"
         jq -r '.[] | select(.attachments) | .id as $i | .attachments[] | "\($i) \(.id)"' "$dir/items.json" |
           while read -r item id; do
@@ -359,6 +365,7 @@ in {
           fi
         }
         check items "$items" "$got_items"
+        echo "        ($got_archived of them archived)"
         check folders "$folders" "$got_folders"
         check attachments "$attachments" "$got_attachments"
         if [ "$got_attachments" -gt 0 ]; then
