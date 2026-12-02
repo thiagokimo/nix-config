@@ -7,7 +7,7 @@
 }: {
   vars.hosts.pi = {
     system = "aarch64-linux";
-    features = config.vars.featureSets.base ++ ["failure-alerts" "monitoring" "watchdog"];
+    features = config.vars.featureSets.base ++ ["failure-alerts" "monitoring" "vaultwarden-backup" "watchdog"];
     # red with a Raspberry Pi glyph, apart from the other hosts.
     accent = "base08";
     icon = "󰐿";

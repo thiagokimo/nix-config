@@ -105,6 +105,12 @@ in {
       description = "Top-level domain of the self-hosted services' names, such as status.lan.";
     };
 
+    tailnet = mkOption {
+      type = types.str;
+      example = "tail1234.ts.net";
+      description = "MagicDNS domain of the tailnet: hosts answer at <host>.<tailnet>, with HTTPS from tailscale serve.";
+    };
+
     sessionVariables = mkOption {
       type = types.attrsOf types.str;
       default = {};

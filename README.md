@@ -91,7 +91,7 @@ graph TD
         subgraph Features ["features/ (loaded by import-tree)"]
             BaseF["base, on every host:<br/>cli, core, firmware, nvim, ssh,<br/>stylix, tailscale, zsh"]
             LaptopF["laptop, on framework and t14:<br/>ai, audio, bluetooth, desktop, docker, gaming,<br/>hyprland, kanata, painel, ssh-agent"]
-            ServerF["per host:<br/>t14s: ai, docker, failure-alerts, github-runners,<br/>jellyfin, ssh-agent, watchdog<br/>t14: github-runners (standby)<br/>pi: failure-alerts, monitoring, watchdog"]
+            ServerF["per host:<br/>t14s: ai, docker, failure-alerts, github-runners,<br/>jellyfin, ssh-agent, vaultwarden, watchdog<br/>t14: github-runners (standby)<br/>pi: failure-alerts, monitoring,<br/>vaultwarden-backup, watchdog"]
             PausedF["paused, on no host:<br/>adguard, proxy"]
         end
         subgraph Hosts ["hosts/ (loaded by import-tree)"]
@@ -179,7 +179,7 @@ Every push to `main` runs on the self-hosted runner on `t14s`: it checks formatt
 
 ## 🖥️ Hardware & Hosts
 
-Each host is defined in `hosts/<host>/default.nix`: its system, display, accent, icon and features in `vars.hosts.<host>`, and its own NixOS module (hardware, `nixos-hardware` profile, swap and anything only that machine needs), next to its generated `_hardware-configuration.nix`. Hosts build their features from the sets in `vars.featureSets`. Every host gets the `base` features: cli, core, firmware, nvim, ssh, stylix, tailscale and zsh. The laptops (`framework`, `t14`) also get ai, audio, bluetooth, desktop, docker, gaming, hyprland, kanata, painel and ssh-agent, which forwards the agent into hosts with `forwardAgent`, the `pi` for now. `t14s` adds ai, docker, failure-alerts, github-runners, jellyfin, ssh-agent and watchdog, and `t14` also lists github-runners as its standby. `pi` adds failure-alerts, monitoring and watchdog, on `aarch64-linux`.
+Each host is defined in `hosts/<host>/default.nix`: its system, display, accent, icon and features in `vars.hosts.<host>`, and its own NixOS module (hardware, `nixos-hardware` profile, swap and anything only that machine needs), next to its generated `_hardware-configuration.nix`. Hosts build their features from the sets in `vars.featureSets`. Every host gets the `base` features: cli, core, firmware, nvim, ssh, stylix, tailscale and zsh. The laptops (`framework`, `t14`) also get ai, audio, bluetooth, desktop, docker, gaming, hyprland, kanata, painel and ssh-agent, which forwards the agent into hosts with `forwardAgent`, the `pi` for now. `t14s` adds ai, docker, failure-alerts, github-runners, jellyfin, ssh-agent, vaultwarden and watchdog, and `t14` also lists github-runners as its standby. `pi` adds failure-alerts, monitoring, vaultwarden-backup and watchdog, on `aarch64-linux`.
 
 | Hostname | Platform / CPU | Target Machine | Resolution | Storage / Swap | Special Hardware Configurations |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -280,6 +280,8 @@ System capabilities provided by features:
   A top-level systemd drop-in gives every system service `OnFailure=notify-failure@<name>`, which pushes “<service> failed on <host>” with the last 15 log lines to the same ntfy topic, straight to the monitoring host’s Tailscale address. The notifier resets the hook for itself, so it can’t trigger itself when ntfy is unreachable. Services that restart on failure only count once they give up.
 - **Jellyfin (`features/jellyfin.nix`)**:
   Media server on the `t14s`, with Intel Quick Sync hardware transcoding (iHD driver, oneVPL, OpenCL tone mapping; set in Nix, so the dashboard can't change it); tailnet only on port 8096 (`media.lan` with the proxy). It reads the main user’s `~/Media` (`vars.user.mediaDir`, the same folder as the XDG Music, Pictures and Videos directories), bind-mounted read-only at `/media` inside the service, so the home folder stays closed and Jellyfin can’t change the files. Libraries are set up in the web wizard; media is copied in with `rsync`. Gatus, on the monitoring host, checks its health endpoint on every host that lists it and alerts when it fails.
+- **Vaultwarden (`features/vaultwarden.nix`)**:
+  Password manager server for the Bitwarden apps on the `t14s`, tailnet only: it listens on loopback, and `tailscale serve` answers at `https://t14s.<tailnet>` with a Let's Encrypt certificate, since the apps refuse plain HTTP. Sign-ups are off; accounts are invited from the admin page, which is only on while `/etc/vaultwarden.env` holds a token (the steps are in the file). The vault is copied every night to `/var/backup/vaultwarden`, and the `pi` (`vaultwarden-backup`) pulls that copy into a dated folder, keeping 30 nights, over SSH with a key that can only read it. The pull alerts when it fails or the copy is more than 36 hours old, and Gatus checks that the server answers.
 - **AdGuard Home (`features/adguard.nix`)**, paused: no host lists it. Routing every tailnet device’s DNS through the Pi left them without DNS while the Pi was off.
   DNS on port 53 with the AdGuard DNS filter and AdAway blocklists, forwarding to Quad9 and Cloudflare over DNS-over-HTTPS. Declarative: the Nix file is the whole configuration, while query logs and statistics persist. The admin page listens on port 3000, tailnet only. Gatus, on the monitoring host, checks that it resolves and that it blocks on every host that lists it, and alerts when either fails.
 - **Friendly Names (`features/proxy.nix`)**, paused with AdGuard, which resolves the names.
@@ -359,7 +361,7 @@ Translucent kitty (`0.9` opacity) with powerline tabs and a cursor trail. `ssh` 
 │   ├── firmware/              # fwupd and the firmware-update script
 │   ├── desktop/               # Graphical session: fonts, kitty, default apps, GUI apps
 │   ├── hyprland/              # Hyprland, Noctalia, portals, login screen
-│   └── *.nix                  # Single-file features (adguard, ai, audio, bluetooth, docker, gaming, github-runners, jellyfin, monitoring + failure-alerts, proxy, watchdog, ...)
+│   └── *.nix                  # Single-file features (adguard, ai, audio, bluetooth, docker, gaming, github-runners, jellyfin, monitoring + failure-alerts, proxy, vaultwarden + vaultwarden-backup, watchdog, ...)
 ├── hosts/                     # Each machine: system, display, accent, features, own NixOS module, hardware configuration
 │   ├── framework/             # AMD Framework 13 Laptop
 │   ├── t14/                   # Lenovo ThinkPad T14 Gen 2 (Intel)
