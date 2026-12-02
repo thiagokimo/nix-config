@@ -128,6 +128,12 @@ in {
   #
   # The message goes straight to the monitoring host's Tailscale address, so a
   # DNS outage doesn't silence it.
+  #
+  # Every other server (t14s) watches the monitoring host in turn, since its
+  # alerts can't report its own outage: it runs a second ntfy, tailnet only,
+  # and checks the monitoring host's ntfy every minute. After three misses in a
+  # row it posts to its own ntfy, and again once it answers. Subscribe to the
+  # same topic on http://<that host>:2586 in the ntfy app as well.
   flake.modules.nixos.failure-alerts = {
     config,
     pkgs,
@@ -140,6 +146,43 @@ in {
       if server == self
       then "127.0.0.1"
       else vars.hosts.${server}.tailscaleIp;
+    watches = server != self && !(builtins.elem "desktop" vars.hosts.${self}.features);
+
+    watch = pkgs.writeShellApplication {
+      name = "watch-monitoring-host";
+      runtimeInputs = [pkgs.bash pkgs.coreutils pkgs.curl pkgs.gnugrep];
+      text = ''
+        cd "$STATE_DIRECTORY"
+        post() {
+          curl --fail --silent --show-error --max-time 15 --retry 3 \
+            --header "Title: $1" --header "Priority: $2" --header "Tags: $3" \
+            --data-binary "$4" "http://127.0.0.1:${toString ntfyPort}/${topic}"
+        }
+
+        if curl --fail --silent --max-time 10 "http://${address}:${toString ntfyPort}/v1/health" | grep -q '"healthy":true'; then
+          if [ -e down ]; then
+            post "${server} is back" 3 white_check_mark \
+              "ntfy on ${server} answers again, and its alerts with it."
+            rm down
+          fi
+          rm -f misses
+          exit 0
+        fi
+
+        misses=$(( $(cat misses 2>/dev/null || echo 0) + 1 ))
+        echo "$misses" > misses
+        echo "ntfy on ${server} didn't answer ($misses in a row)"
+        if [ "$misses" -eq 3 ]; then
+          if timeout 5 bash -c 'echo > /dev/tcp/${address}/22' 2> /dev/null; then
+            why="${server} answers on SSH, but its ntfy doesn't, so its alerts can't get out."
+          else
+            why="${server} doesn't answer over Tailscale: it's off, hung or offline, and nothing else alerts while it's down."
+          fi
+          post "${server} is down" 5 rotating_light "$why"
+          touch down
+        fi
+      '';
+    };
 
     notify = pkgs.writeShellApplication {
       name = "notify-failure";
@@ -179,6 +222,35 @@ in {
     ];
 
     systemd.packages = [dropIns];
+
+    # The second ntfy, as on the monitoring host: all interfaces, and the
+    # firewall keeps it to the tailnet.
+    services.ntfy-sh = lib.mkIf watches {
+      enable = true;
+      settings = {
+        base-url = "http://${vars.hosts.${self}.tailscaleIp}:${toString ntfyPort}";
+        listen-http = ":${toString ntfyPort}";
+      };
+    };
+
+    systemd.services.watch-monitoring-host = lib.mkIf watches {
+      description = "Check that ${server} and its ntfy are up";
+      after = ["ntfy-sh.service" "tailscaled.service"];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = lib.getExe watch;
+        DynamicUser = true;
+        # Counts the misses across runs.
+        StateDirectory = "watch-monitoring-host";
+      };
+    };
+    systemd.timers.watch-monitoring-host = lib.mkIf watches {
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        OnBootSec = "2min";
+        OnUnitActiveSec = "1min";
+      };
+    };
 
     systemd.services."notify-failure@" = {
       description = "Push the failure of %i to ntfy";
