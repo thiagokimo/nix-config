@@ -102,19 +102,27 @@ in {
 
     # HTTPS on the tailnet address. tailscale serve keeps its configuration in
     # tailscaled's state; this sets it again at every boot and removes it when
-    # the feature goes. It retries until tailscaled is up and logged in.
+    # the feature goes.
+    #
+    # It never holds up a deploy: as Type=exec it counts as started once
+    # tailscale runs, not once it's done. tailscale serve waits for good when
+    # Serve isn't enabled on the tailnet, so it gets 60 seconds; then it fails
+    # and tries again, which also covers tailscaled not being logged in yet at
+    # boot. After 10 tries (about 15 minutes) it gives up, and failure-alerts
+    # says so.
     systemd.services.vaultwarden-tailscale-serve = {
       description = "Serve Vaultwarden over HTTPS on the tailnet";
       after = ["tailscaled.service" "vaultwarden.service"];
       wants = ["tailscaled.service"];
       wantedBy = ["multi-user.target"];
-      startLimitIntervalSec = 0;
+      startLimitIntervalSec = 1200;
+      startLimitBurst = 10;
       serviceConfig = {
-        Type = "oneshot";
+        Type = "exec";
         RemainAfterExit = true;
         Restart = "on-failure";
-        RestartSec = 15;
-        ExecStart = "${tailscale} serve --bg --yes --https=443 http://127.0.0.1:${toString port}";
+        RestartSec = 30;
+        ExecStart = "${pkgs.coreutils}/bin/timeout 60 ${tailscale} serve --bg --yes --https=443 http://127.0.0.1:${toString port}";
         ExecStop = "${tailscale} serve --https=443 off";
       };
     };
@@ -142,9 +150,10 @@ in {
         if [ -d latest ]; then
           link=(--link-dest=../latest)
         fi
+        # The source is ".", the backup folder itself: rrsync 3.5 refuses "./".
         rsync -a "''${link[@]}" \
           -e "ssh -i ${keyFile} -o BatchMode=yes -o IdentitiesOnly=yes" \
-          vaultwarden-backup@${server.tailscaleIp}:./ "$today.partial/"
+          vaultwarden-backup@${server.tailscaleIp}:. "$today.partial/"
 
         # A copy left over from before the backup stopped working isn't one.
         if [ -z "$(find "$today.partial/db.sqlite3" -mmin -2160 2>/dev/null)" ]; then
