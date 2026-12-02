@@ -133,7 +133,10 @@ in {
   # alerts can't report its own outage: it runs a second ntfy, tailnet only,
   # and checks the monitoring host's ntfy every minute. After three misses in a
   # row it posts to its own ntfy, and again once it answers. Subscribe to the
-  # same topic on http://<that host>:2586 in the ntfy app as well.
+  # same topic on http://<that host>:2586 in the ntfy app as well. Its failure
+  # alerts fall back to that ntfy too, when the monitoring host's doesn't take
+  # them, so a service failing while the monitoring host is down still gets
+  # through.
   flake.modules.nixos.failure-alerts = {
     config,
     pkgs,
@@ -187,16 +190,34 @@ in {
     notify = pkgs.writeShellApplication {
       name = "notify-failure";
       runtimeInputs = [pkgs.coreutils pkgs.curl pkgs.systemd];
-      text = ''
-        unit="$1"
-        logs=$(journalctl --unit "$unit" --lines 15 --no-pager --output cat | cut -c 1-200)
-        curl --fail --silent --show-error --max-time 15 --retry 3 \
-          --header "Title: $unit failed on ${self}" \
-          --header "Priority: 4" \
-          --header "Tags: warning" \
-          --data-binary "''${logs:-(no log lines)}" \
-          "http://${address}:${toString ntfyPort}/${topic}"
-      '';
+      text =
+        ''
+          unit="$1"
+          logs=$(journalctl --unit "$unit" --lines 15 --no-pager --output cat | cut -c 1-200)
+          send() {
+            curl --fail --silent --show-error --connect-timeout 5 --max-time 15 --retry 3 \
+              --header "Title: $unit failed on ${self}" \
+              --header "Priority: 4" \
+              --header "Tags: warning" \
+              --data-binary "$2" \
+              "$1/${topic}"
+          }
+        ''
+        + (
+          if watches
+          then ''
+              body="''${logs:-(no log lines)}"
+              if ! send "http://${address}:${toString ntfyPort}" "$body"; then
+                echo "ntfy on ${server} didn't take it; posting to this host's own ntfy" >&2
+                send "http://127.0.0.1:${toString ntfyPort}" "$body
+
+            (Sent by ${self}'s own ntfy: ntfy on ${server} didn't answer.)"
+              fi
+          ''
+          else ''
+            send "http://${address}:${toString ntfyPort}" "''${logs:-(no log lines)}"
+          ''
+        );
     };
 
     dropIns = pkgs.symlinkJoin {
