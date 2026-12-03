@@ -262,7 +262,7 @@ System capabilities provided by features:
 - **Low-Latency Kanata Daemon (`features/kanata.nix`)**:
   Interception service running under dedicated `uinput` permissions that turns both **Caps Lock** and **Left Control** into dual-role keys: tapping outputs `Escape` and holding outputs `Left Control` (`tap-hold 100 200 esc lctrl`).
 - **Tuigreet Login (`features/hyprland/login.nix`)**:
-  greetd runs tuigreet, which launches straight into `start-hyprland`.
+  greetd runs tuigreet, styled like painel: Gruvbox, the host's accent on the `user@host` title, the date and battery up top. The user is filled in, so it starts at the password and launches `start-hyprland`; F2 edits the command, F3 picks Hyprland or a plain shell (for when Hyprland is broken), F12 shuts down or reboots. The console gets the Gruvbox palette and Terminus at 16x32, since tuigreet runs on a TTY.
 - **Tailscale Mesh VPN (`features/tailscale.nix`)**:
   Tailscale daemon with `tailscale0` set as a trusted firewall interface and `checkReversePath = "loose"` for exit-node and subnet compatibility.
 - **PipeWire & WirePlumber (`features/audio.nix`)**:
