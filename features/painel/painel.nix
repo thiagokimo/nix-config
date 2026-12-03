@@ -69,10 +69,10 @@ in {
             cmd = ["btop"];
           }
           {
-            name = "kew";
+            name = "rmpc";
             alias = "m";
             desc = "music";
-            cmd = ["kew"];
+            cmd = ["rmpc"];
           }
           {
             name = "claude";

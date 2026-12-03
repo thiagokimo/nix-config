@@ -185,7 +185,7 @@ in {
       {
         mod = "SUPER + CTRL";
         key = "9";
-        dsp = "function() hl.exec_cmd('[workspace 9] ${pkgs.kitty}/bin/kitty --class kew -e ${pkgs.kew}/bin/kew'); hl.exec_cmd('[workspace 9] ${pkgs.pavucontrol}/bin/pavucontrol'); end";
+        dsp = "function() hl.exec_cmd('[workspace 9] ${pkgs.kitty}/bin/kitty --class rmpc -e ${pkgs.rmpc}/bin/rmpc'); hl.exec_cmd('[workspace 9] ${pkgs.pavucontrol}/bin/pavucontrol'); end";
       }
     ];
 
@@ -457,7 +457,7 @@ in {
         immediate = true,
         idle_inhibit = "fullscreen",
       })
-      hl.window_rule({ name = "music-workspace", match = { class = "^(kew|pavucontrol|org.pulseaudio.pavucontrol)$" }, workspace = "9" })
+      hl.window_rule({ name = "music-workspace", match = { class = "^(rmpc|pavucontrol|org.pulseaudio.pavucontrol)$" }, workspace = "9" })
       ${luaSshRules}
       hl.window_rule({
         name = "float-utilities",

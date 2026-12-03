@@ -228,14 +228,14 @@ Rather than maintaining a flat configuration file, `features/hyprland/hyprland.n
 - **Look**: Dwindle layout, gaps of `6`/`14`, rounding `14`, inactive window opacity `0.92`, a rotating orange-yellow-aqua gradient border, a faint glow around the focused window, and blur on translucent windows and Noctalia's bars and panels.
 - **Smart Gaps**: A lone tiled window fills the screen without gaps, border or rounding.
 - **Animations**: Spring-based (`snappy`) window and workspace motion with eased fades and slide-in layers.
-- **Window Rules**: Steam pinned to workspace 7, Kew and Pavucontrol to workspace 9, utilities and file dialogs floating and centered, and SSH windows bordered in the remote host's accent.
+- **Window Rules**: Steam pinned to workspace 7, rmpc and Pavucontrol to workspace 9, utilities and file dialogs floating and centered, and SSH windows bordered in the remote host's accent.
 - **Keybindings**: Noctalia actions go through `noctalia msg`:
   - `SUPER + RETURN` / `SUPER + B` / `SUPER + E`: kitty, Chrome, Yazi
   - `SUPER + SPACE`: Toggle application launcher
   - `SUPER + SHIFT + L`: Lock screen
   - `SUPER + PRINT`: Fullscreen screenshot to `~/Media/Pictures/Screenshots`
   - `SUPER + SHIFT + PRINT`: Interactive region screenshot
-  - `SUPER + CTRL + 6/8/9`: Open Chrome; btop and Nixvim in this repository; or Kew and Pavucontrol on their workspaces
+  - `SUPER + CTRL + 6/8/9`: Open Chrome; btop and Nixvim in this repository; or rmpc and Pavucontrol on their workspaces
   - `SUPER + N` / `SUPER + M`: Minimize a window to a special workspace and bring it back
   - Hardware keys: Audio mute, volume up/down, brightness up/down, and locking on lid close.
 
