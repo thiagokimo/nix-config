@@ -41,6 +41,18 @@ rec {
   in
     digit (n / 16) + digit (n - (n / 16) * 16);
 
+  # The palette of a base16 scheme file, as { base00 = "1d2021"; ... } in bare
+  # hex. For NixOS modules, which don't have Stylix's colors.
+  palette = file: let
+    entry = line: builtins.match " *(base0[0-9A-F]): *\"#?([0-9a-fA-F]{6})\".*" line;
+    entries = builtins.filter (e: e != null) (map entry (builtins.filter builtins.isString (builtins.split "\n" (builtins.readFile file))));
+  in
+    builtins.listToAttrs (map (e: {
+        name = builtins.elemAt e 0;
+        value = builtins.elemAt e 1;
+      })
+      entries);
+
   # Blends two bare hex colors: amount 0 gives `a`, 1 gives `b`.
   mix = a: b: amount: let
     channel = i: let
