@@ -271,6 +271,14 @@ in {
         position = "auto",
         scale = 1
       })
+      -- the Samsung 4K: its current HDMI cable can't hold 4K@60 (the screen
+      -- blinks or stays black), so it runs at 30Hz
+      hl.monitor({
+        output = "desc:Samsung Electric Company LU28R55 HX5R300217",
+        mode = "3840x2160@30",
+        position = "auto",
+        scale = 1.5
+      })
       -- any other monitor, whatever port it's plugged into
       hl.monitor({
         output = "",
