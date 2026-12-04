@@ -65,6 +65,15 @@ in {
     ...
   }: let
     tailscale = lib.getExe config.services.tailscale.package;
+
+    # tailscale serve fails at once when tailscaled is still starting, as it
+    # is when a switch restarts both together; tailscale wait blocks until its
+    # backend is running.
+    serve = pkgs.writeShellScript "vaultwarden-tailscale-serve" ''
+      set -e
+      ${tailscale} wait
+      exec ${tailscale} serve --bg --yes --https=443 http://127.0.0.1:${toString port}
+    '';
   in {
     services.vaultwarden = {
       enable = true;
@@ -105,10 +114,10 @@ in {
     # the feature goes.
     #
     # It never holds up a deploy: as Type=exec it counts as started once
-    # tailscale runs, not once it's done. tailscale serve waits for good when
-    # Serve isn't enabled on the tailnet, so it gets 60 seconds; then it fails
-    # and tries again, which also covers tailscaled not being logged in yet at
-    # boot. After 10 tries (about 15 minutes) it gives up, and failure-alerts
+    # tailscale runs, not once it's done. It first waits for tailscaled to be
+    # running, then tailscale serve waits for good when Serve isn't enabled on
+    # the tailnet, so the two get 60 seconds; then it fails and tries again,
+    # which also covers tailscaled not being logged in yet at boot. After 10 tries (about 15 minutes) it gives up, and failure-alerts
     # says so.
     systemd.services.vaultwarden-tailscale-serve = {
       description = "Serve Vaultwarden over HTTPS on the tailnet";
@@ -122,7 +131,7 @@ in {
         RemainAfterExit = true;
         Restart = "on-failure";
         RestartSec = 30;
-        ExecStart = "${pkgs.coreutils}/bin/timeout 60 ${tailscale} serve --bg --yes --https=443 http://127.0.0.1:${toString port}";
+        ExecStart = "${pkgs.coreutils}/bin/timeout 60 ${serve}";
         ExecStop = "${tailscale} serve --https=443 off";
       };
     };
