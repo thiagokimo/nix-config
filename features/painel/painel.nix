@@ -101,6 +101,13 @@ in {
           }
         ];
 
+        # The HUD at the top: the servers (the hosts without painel) as online
+        # or offline on the tailnet, and this repo's branch and state.
+        hud = {
+          hosts = lib.attrNames (lib.filterAttrs (_: host: !lib.elem "painel" host.features) vars.hosts);
+          repo = vars.user.configDir;
+        };
+
         # Where the start page opens tools, scripts and projects, and its font.
         terminal = ["${pkgs.kitty}/bin/kitty" "-e"];
         font = config.stylix.fonts.monospace.name;
