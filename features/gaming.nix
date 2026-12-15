@@ -1,7 +1,13 @@
 # Steam with Proton for Windows games, plus tools that make games run and look
 # better: GameMode, gamescope and the MangoHud overlay. GeForce NOW streams
 # games from NVIDIA's servers; it only ships as a Flatpak.
-{inputs, ...}: {
+{
+  config,
+  inputs,
+  ...
+}: let
+  inherit (config) vars;
+in {
   flake.modules.nixos.gaming = {
     config,
     lib,
@@ -50,6 +56,11 @@
     # Raises a game's priority and the power profile while it runs.
     # Steam launch option: `gamemoderun %command%`.
     programs.gamemode.enable = true;
+
+    # GameMode's own tweaks (CPU governor, split lock mitigation) run through
+    # pkexec. Its polkit policy refuses everyone, and its rule makes an
+    # exception only for the gamemode group.
+    users.users.${vars.user.name}.extraGroups = ["gamemode"];
 
     # GameMode only changes the CPU governor. The power profile (in
     # power-saver, the firmware caps the power the CPU and the integrated GPU
