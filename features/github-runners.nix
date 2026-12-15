@@ -13,6 +13,8 @@
 # lists this feature runs the runners under its name below; those on t14s have
 # the `t14s` label. The per-runner options replace the defaults in mkRunner.
 {lib, ...}: let
+  owner = "thiagokimo";
+
   runnersByHost = {
     t14s = {
       nix-config = {};
@@ -77,7 +79,7 @@
   mkRunner = repo: options:
     {
       enable = true;
-      url = "https://github.com/thiagokimo/${repo}";
+      url = "https://github.com/${owner}/${repo}";
       tokenFile = "/etc/github-runner/${repo}.token";
       extraLabels = ["t14s"];
       # Re-registering under the same name replaces the old entry, e.g. after a
@@ -87,7 +89,15 @@
     }
     // options;
 in {
-  flake.modules.nixos.github-runners = {
+  # painel's HUD shows these repositories' runners.
+  options.vars.runnerRepos = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    readOnly = true;
+    default = map (repo: "${owner}/${repo}") (lib.sort lib.lessThan (lib.unique (lib.concatMap lib.attrNames (lib.attrValues runnersByHost))));
+    description = "Repositories with self-hosted runners on any host, as owner/name.";
+  };
+
+  config.flake.modules.nixos.github-runners = {
     config,
     pkgs,
     ...
