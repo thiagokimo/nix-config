@@ -9,6 +9,7 @@
     features = config.vars.featureSets.base ++ ["ai" "docker" "failure-alerts" "github-runners" "jellyfin" "ssh-agent" "vaultwarden" "watchdog"];
     # purple with a server glyph, apart from the laptops' aqua and yellow.
     accent = "base0E";
+    sshKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM0Y3dPHJk14kxO4mhSrDbLrwQQ8GumEzqJVt6FT2Kfy";
     icon = "󰒋";
     tailscaleIp = "100.115.181.106";
 

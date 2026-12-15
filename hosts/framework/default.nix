@@ -8,6 +8,7 @@
     system = "x86_64-linux";
     features = with config.vars.featureSets; base ++ laptop;
     accent = "base0A";
+    sshKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPijxn8CsCPmxq1OwqTXbux1D1tct6+LWfx+5NwszX8O";
     display = {
       output = "eDP-1";
       width = 2256;

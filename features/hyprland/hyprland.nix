@@ -29,6 +29,35 @@ in {
     # noctalia's interface
     ipc = "${config.programs.noctalia.package}/bin/noctalia msg";
 
+    # Loads the SSH key into the agent at login, so it is there to forward and
+    # push with before any terminal has used it. ksshaskpass asks for the
+    # passphrase once and, with "Remember", keeps it in KWallet, which PAM
+    # opens at login (kwallet.nix): later logins load the key without asking.
+    sshAddAtLogin = pkgs.writeShellApplication {
+      name = "ssh-add-at-login";
+      runtimeInputs = [pkgs.coreutils pkgs.openssh pkgs.systemd];
+      text = ''
+        # Hyprland's environment has no SSH_AUTH_SOCK; only shells get it.
+        export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent"
+        export SSH_ASKPASS=${pkgs.kdePackages.ksshaskpass}/bin/ksshaskpass
+        export SSH_ASKPASS_REQUIRE=force
+
+        # Already loaded, e.g. Hyprland restarted within the same session.
+        if ssh-add -l >/dev/null 2>&1; then
+          exit 0
+        fi
+
+        # PAM starts the wallet (ksecretd) in the background. Asking it for
+        # the passphrase before it's open would prompt for the wallet instead.
+        for _ in $(seq 50); do
+          busctl --user status org.kde.ksecretd >/dev/null 2>&1 && break
+          sleep 0.2
+        done
+
+        exec ssh-add
+      '';
+    };
+
     envs = [
       {
         name = "AQ_NO_MODIFIERS";
@@ -391,6 +420,7 @@ in {
       -- auto start processes
       hl.on("hyprland.start", function()
         hl.exec_cmd("${pkgs.kdePackages.kwallet-pam}/libexec/pam_kwallet_init")
+        hl.exec_cmd("${lib.getExe sshAddAtLogin}")
         hl.exec_cmd("${config.programs.noctalia.package}/bin/noctalia")
         hl.exec_cmd("dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
       end)
