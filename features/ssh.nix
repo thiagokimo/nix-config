@@ -13,10 +13,11 @@ in {
       enable = true;
     };
 
-    # A host that gets the agent forwarded (the pi) is logged into from the
-    # others, so it accepts each one's key. Logging in with the key is also
-    # what hands it to the agent to forward (AddKeysToAgent, in ssh-agent).
-    users.users.${vars.user.name}.openssh.authorizedKeys.keys = lib.mkIf vars.hosts.${host}.forwardAgent (
+    # The servers (hosts without a desktop: the t14s and the pi) are logged
+    # into from the other machines, so they accept each one's key. On the pi,
+    # logging in with the key is also what hands it to the agent to forward
+    # (AddKeysToAgent, in ssh-agent).
+    users.users.${vars.user.name}.openssh.authorizedKeys.keys = lib.mkIf (!builtins.elem "desktop" vars.hosts.${host}.features) (
       lib.mapAttrsToList (_: h: h.sshKey)
       (lib.filterAttrs (name: h: name != host && h.sshKey != null) vars.hosts)
     );
