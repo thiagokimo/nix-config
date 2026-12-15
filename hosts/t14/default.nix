@@ -10,6 +10,7 @@
     # down, see features/github-runners.nix.
     features = with config.vars.featureSets; base ++ laptop ++ ["github-runners"];
     accent = "base0C";
+    sshKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA0j4kKcvMRRP3WPPIQc4GCeQEgE6zBEzD/JNewDdFkj";
     tailscaleIp = "100.67.195.85";
     display = {
       output = "eDP-1";

@@ -58,6 +58,11 @@
         default = false;
         description = "Whether SSH sessions into this host from hosts with the ssh-agent feature forward the agent, so git there can use the key of the machine connecting.";
       };
+      sshKey = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Public half of the user's SSH key on this host (~/.ssh/id_ed25519.pub, without the comment). Hosts with forwardAgent accept it for logins.";
+      };
       nixos = mkOption {
         type = types.deferredModule;
         default = {};
