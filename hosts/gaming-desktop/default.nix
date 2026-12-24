@@ -14,12 +14,14 @@ in {
     # red with a gamepad glyph, apart from the laptops and the servers.
     accent = "base08";
     icon = "󰊴";
-    # The monitor the lock screen is laid out for.
-    # TODO: the output name and size from `hyprctl monitors` after the install.
+    sshKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILUltvYKXJ7BspHn+1j78I86pL8VQ15nmMCOQNzl+0qi";
+    tailscaleIp = "100.82.194.29";
+    # The Samsung LU28R55 over HDMI, 3840x2160 at scale 1.5. The lock screen
+    # is laid out in logical pixels, so the size is the scaled one.
     display = {
-      output = "DP-1";
-      width = 1920;
-      height = 1080;
+      output = "HDMI-A-1";
+      width = 2560;
+      height = 1440;
     };
 
     nixos = {pkgs, ...}: {
