@@ -8,6 +8,8 @@ in {
     config,
     ...
   }: let
+    host = vars.hosts.${config.host.name};
+
     # decoration vars
     border-size = 2;
     gaps-in = 6;
@@ -58,44 +60,48 @@ in {
       '';
     };
 
-    envs = [
-      {
+    envs =
+      # Buffers without format modifiers got the laptops' external monitors
+      # working. NVIDIA's driver refuses such buffers for every mode, which
+      # leaves the screen at 0x0 and crashes Hyprland at startup.
+      lib.optional (host.gpu != "nvidia") {
         name = "AQ_NO_MODIFIERS";
         value = "1";
       }
-      {
-        name = "ELECTRON_OZONE_PLATFORM_HINT";
-        value = "auto";
-      }
-      {
-        name = "NIXOS_OZONE_WL";
-        value = "1";
-      }
-      {
-        name = "QT_AUTO_SCREEN_SCALE_FACTOR";
-        value = "1";
-      }
-      {
-        name = "QT_QPA_PLATFORM";
-        value = "wayland;xcb";
-      }
-      {
-        name = "QT_WAYLAND_DISABLE_WINDOWDECORATION";
-        value = "1";
-      }
-      {
-        name = "XDG_CURRENT_DESKTOP";
-        value = "Hyprland";
-      }
-      {
-        name = "XDG_SESSION_DESKTOP";
-        value = "Hyprland";
-      }
-      {
-        name = "XDG_SESSION_TYPE";
-        value = "wayland";
-      }
-    ];
+      ++ [
+        {
+          name = "ELECTRON_OZONE_PLATFORM_HINT";
+          value = "auto";
+        }
+        {
+          name = "NIXOS_OZONE_WL";
+          value = "1";
+        }
+        {
+          name = "QT_AUTO_SCREEN_SCALE_FACTOR";
+          value = "1";
+        }
+        {
+          name = "QT_QPA_PLATFORM";
+          value = "wayland;xcb";
+        }
+        {
+          name = "QT_WAYLAND_DISABLE_WINDOWDECORATION";
+          value = "1";
+        }
+        {
+          name = "XDG_CURRENT_DESKTOP";
+          value = "Hyprland";
+        }
+        {
+          name = "XDG_SESSION_DESKTOP";
+          value = "Hyprland";
+        }
+        {
+          name = "XDG_SESSION_TYPE";
+          value = "wayland";
+        }
+      ];
 
     keyBindings = [
       # helpers
