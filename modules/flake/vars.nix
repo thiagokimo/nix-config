@@ -38,6 +38,11 @@
         default = null;
         description = "Built-in screen, for hosts with a desktop.";
       };
+      gpu = mkOption {
+        type = types.enum ["intel" "amd" "nvidia"];
+        default = "intel";
+        description = "Make of the GPU the desktop runs on, for settings that only suit one driver.";
+      };
       accent = mkOption {
         type = types.enum ["base08" "base09" "base0A" "base0B" "base0C" "base0D" "base0E" "base0F"];
         default = "base0D";
