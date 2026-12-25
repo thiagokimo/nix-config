@@ -67,6 +67,14 @@ in {
       # whichever DNS server it has.
       programs.captive-browser.bindInterface = false;
 
+      # A desktop stays home, so the laptops log into it with their keys, as
+      # they do into the servers (features/ssh.nix leaves desktops out). The
+      # servers don't need to get in, so their keys aren't here.
+      users.users.${user}.openssh.authorizedKeys.keys = [
+        config.vars.hosts.t14.sshKey
+        config.vars.hosts.framework.sshKey
+      ];
+
       swapDevices = [
         {
           device = "/swapfile";
