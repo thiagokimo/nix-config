@@ -11,8 +11,8 @@ in {
     system = "x86_64-linux";
     features = with config.vars.featureSets; base ++ laptop;
     gpu = "nvidia";
-    # red with a gamepad glyph, apart from the laptops and the servers.
-    accent = "base08";
+    # green with a gamepad glyph, apart from the laptops and the servers.
+    accent = "base0B";
     icon = "󰊴";
     sshKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILUltvYKXJ7BspHn+1j78I86pL8VQ15nmMCOQNzl+0qi";
     tailscaleIp = "100.82.194.29";
