@@ -66,7 +66,7 @@
       sshKey = mkOption {
         type = types.nullOr types.str;
         default = null;
-        description = "Public half of the user's SSH key on this host (~/.ssh/id_ed25519.pub, without the comment). The servers (hosts without the desktop feature) accept it for logins.";
+        description = "Public half of the user's SSH key on this host (~/.ssh/id_ed25519.pub, without the comment). The servers (hosts without the desktop feature) accept it for logins, and the gaming desktop accepts the laptops' keys.";
       };
       nixos = mkOption {
         type = types.deferredModule;
