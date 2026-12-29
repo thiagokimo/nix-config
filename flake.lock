@@ -388,11 +388,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798583853,
-        "narHash": "sha256-6UzX3g6l0XezVWFbmbE1X+oSn+EwFFRePaqwMsVnW6w=",
+        "lastModified": 1798585269,
+        "narHash": "sha256-We8JwHX8PdHU2QMFmFFkDHT2/l+oykFFqwimfpPMMa4=",
         "owner": "thiagokimo",
         "repo": "nix-painel",
-        "rev": "d2b5dc61ace49e9204216050dabffdda9ea43117",
+        "rev": "51d51b4a64b21c3545d030b387ef61dfd1cbbdcf",
         "type": "github"
       },
       "original": {
