@@ -1,0 +1,51 @@
+name: Mirror to Tangled
+
+# Copies the default branch and tags to Tangled after every push here. GitHub
+# stays the primary remote: the Tangled copy is force-pushed, so anything
+# committed there directly is overwritten.
+#
+# Runs on a GitHub-hosted runner, so the mirror doesn't depend on t14s.
+#
+# Setup, once per repository:
+#   - secret TANGLED_SSH_KEY: a private key whose public half is added to the
+#     Tangled account (Settings → Keys)
+#   - variable TANGLED_URL: the repository's SSH URL on Tangled, e.g.
+#     git@tangled.org:<handle>/<repo>
+# The job is skipped until TANGLED_URL is set.
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "*"
+  workflow_dispatch:
+
+concurrency:
+  group: tangled-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Push to Tangled
+    if: vars.TANGLED_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Push Default Branch and Tags
+        env:
+          TANGLED_SSH_KEY: ${{ secrets.TANGLED_SSH_KEY }}
+          TANGLED_URL: ${{ vars.TANGLED_URL }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "$TANGLED_SSH_KEY" > ~/.ssh/tangled
+          chmod 0600 ~/.ssh/tangled
+          # Pinned host key, so the push fails rather than trusting a new one.
+          echo 'tangled.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII2UShEm/FFPmYZUizaPnIqOJuynoCQpcLhl5PPHd02n' > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND='ssh -i ~/.ssh/tangled -o IdentitiesOnly=yes'
+          git push --force "$TANGLED_URL" "refs/remotes/origin/$BRANCH:refs/heads/$BRANCH"
+          git push --force "$TANGLED_URL" --tags
