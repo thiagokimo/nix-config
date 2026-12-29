@@ -1,13 +1,21 @@
 # firmware-update, a helper around fwupdmgr; sysup, which brings a host up to
 # date: pulls this repository, rebuilds NixOS and Home Manager, then installs
-# firmware updates. The flake inputs are updated by hand, through a PR (see
-# the README).
+# firmware updates. `sysup all` does it on every host at once, followed in
+# painel. The flake inputs are updated by hand, through a PR (see the README).
 # sysup is a script rather than an alias so it also runs over SSH
 # (`ssh -tA t14s sysup`), where zsh aliases don't load.
-{config, ...}: let
+{
+  config,
+  lib,
+  ...
+}: let
   inherit (config) vars;
 in {
-  flake.modules.homeManager.firmware = {pkgs, ...}: let
+  flake.modules.homeManager.firmware = {
+    config,
+    pkgs,
+    ...
+  }: let
     firmware-update = pkgs.writeShellScriptBin "firmware-update" ''
       function help() {
         echo "Firmware Update Helper"
@@ -70,23 +78,107 @@ in {
     # --no-reboot-check: -y would otherwise accept fwupd's "restart now?" in the
     # middle of a session or a CI job; the firmware installs at the next reboot,
     # whenever that is.
+    #
+    # Where painel is (the laptops and the desktop), sysup runs as a painel
+    # job, so painel shows its progress: the "==> " lines are its steps. With
+    # hosts, or `all`, it starts one job per host in the background, each
+    # in its own tmux session, and painel follows them all; enter on one
+    # there watches it and takes its sudo password. `all` is this host and
+    # every other one that's online and lets this one log in.
     sysup = pkgs.writeShellApplication {
       name = "sysup";
-      runtimeInputs = [pkgs.git pkgs.nh firmware-update];
+      runtimeInputs = [pkgs.git pkgs.jq pkgs.nh firmware-update];
       text = ''
-        cd ${vars.user.configDir}
-        if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-          echo "sysup: ${vars.user.configDir} has uncommitted changes" >&2
+        self=${lib.escapeShellArg config.host.name}
+        hosts=(${lib.escapeShellArgs (lib.attrNames vars.hosts)})
+
+        step() {
+          printf '\n\033[1m==> %s\033[0m\n' "$1"
+        }
+
+        update() {
+          cd ${vars.user.configDir}
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+            echo "sysup: ${vars.user.configDir} has uncommitted changes" >&2
+            exit 1
+          fi
+
+          # A local branch has nothing to pull from.
+          if git rev-parse --abbrev-ref '@{upstream}' > /dev/null 2>&1; then
+            step pull
+            git pull --ff-only
+          fi
+          step nixos
+          nh os switch .
+          step home
+          nh home switch .
+          step firmware
+          firmware-update -y --no-reboot-check
+        }
+
+        if [ $# -eq 0 ]; then
+          # Followed in painel, unless it already is a painel job (started
+          # by `sysup all`, say) or there's no terminal to answer sudo in.
+          if [ -z "''${PAINEL_JOB:-}" ] && [ -t 0 ] && command -v painel > /dev/null; then
+            exec painel job run "sysup-$self" -- sysup
+          fi
+          update
+          exit
+        fi
+
+        case "$1" in
+          -h | --help)
+            echo "usage: sysup              update this host"
+            echo "       sysup all          update every host at once, followed in painel"
+            echo "       sysup <host>...    update those hosts at once, followed in painel"
+            exit 0
+            ;;
+        esac
+
+        if ! command -v painel > /dev/null; then
+          echo "sysup: following several hosts needs painel, which $self doesn't have; run sysup on each" >&2
           exit 1
         fi
 
-        # A local branch has nothing to pull from.
-        if git rev-parse --abbrev-ref '@{upstream}' > /dev/null 2>&1; then
-          git pull --ff-only
+        targets=()
+        if [ "$1" = all ]; then
+          targets+=("$self")
+          # Online peers, by MagicDNS name and by hostname.
+          online=$(tailscale status --json 2> /dev/null |
+            jq -r '.Peer // {} | .[] | select(.Online) | (.DNSName | split(".")[0]), .HostName') || online=""
+          for h in "''${hosts[@]}"; do
+            [ "$h" = "$self" ] && continue
+            if ! grep -qixF "$h" <<< "$online"; then
+              echo "sysup: skipping $h: offline"
+              continue
+            fi
+            if ! err=$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$h" true 2>&1); then
+              echo "sysup: skipping $h: can't log in (''${err##*$'\n'})"
+              continue
+            fi
+            targets+=("$h")
+          done
+        else
+          targets=("$@")
         fi
-        nh os switch .
-        nh home switch .
-        firmware-update -y --no-reboot-check
+
+        started=()
+        for h in "''${targets[@]}"; do
+          if [ "$h" = "$self" ]; then
+            cmd=(sysup)
+          else
+            # -t for sudo's prompt, -A for the git pull.
+            cmd=(ssh -tA "$h" sysup)
+          fi
+          if painel job start "sysup-$h" -- "''${cmd[@]}"; then
+            started+=("sysup-$h")
+          fi
+        done
+        [ ''${#started[@]} -gt 0 ] || exit 1
+
+        echo
+        echo "running: ''${started[*]}"
+        echo "follow them in painel: enter watches one and takes its sudo password, ctrl+b d comes back"
       '';
     };
 

@@ -27,6 +27,10 @@ in {
   in {
     imports = [inputs.painel.homeManagerModules.default];
 
+    # painel runs background jobs (sysup all) in tmux sessions of its own,
+    # and attaches to them.
+    home.packages = [pkgs.tmux];
+
     programs.painel = {
       enable = true;
       settings = {
@@ -83,13 +87,21 @@ in {
         ];
 
         # From features/firmware/update-script.nix. They pause at the end so
-        # their output can be read before painel comes back.
+        # their output can be read before painel comes back. sysup-all
+        # starts a job per host, which painel's jobs panel then follows.
         scripts = [
           {
             name = "sysup";
             alias = "su";
             desc = "pull, rebuild, firmware";
             cmd = ["sysup"];
+            pause = true;
+          }
+          {
+            name = "sysup-all";
+            alias = "sua";
+            desc = "sysup on every host, followed here";
+            cmd = ["sysup" "all"];
             pause = true;
           }
           {
