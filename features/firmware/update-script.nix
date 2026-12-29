@@ -3,7 +3,7 @@
 # firmware updates. `sysup all` does it on every host at once, followed in
 # painel. The flake inputs are updated by hand, through a PR (see the README).
 # sysup is a script rather than an alias so it also runs over SSH
-# (`ssh -tA t14s sysup`), where zsh aliases don't load.
+# (`ssh -t t14s sysup`), where zsh aliases don't load.
 {
   config,
   lib,
@@ -103,10 +103,13 @@ in {
             exit 1
           fi
 
-          # A local branch has nothing to pull from.
+          # A local branch has nothing to pull from. The repository is
+          # public, so it's pulled over HTTPS with no key: no passphrase
+          # prompt, on any host, run here or over SSH. The remote keeps its
+          # SSH address for pushing; only this pull is rewritten.
           if git rev-parse --abbrev-ref '@{upstream}' > /dev/null 2>&1; then
             step pull
-            git pull --ff-only
+            git -c "url.https://github.com/.insteadOf=git@github.com:" pull --ff-only
           fi
           step nixos
           nh os switch .
@@ -167,8 +170,8 @@ in {
           if [ "$h" = "$self" ]; then
             cmd=(sysup)
           else
-            # -t for sudo's prompt, -A for the git pull.
-            cmd=(ssh -tA "$h" sysup)
+            # -t for sudo's prompt.
+            cmd=(ssh -t "$h" sysup)
           fi
           if painel job start "sysup-$h" -- "''${cmd[@]}"; then
             started+=("sysup-$h")
