@@ -205,6 +205,17 @@ ssh -tA t14s sysup     # on another host, over Tailscale
 
 It's a script rather than a zsh alias, so it also runs in a non-interactive SSH command. `-t` gives `nh` a terminal for the sudo prompt, and `-A` forwards the SSH agent for the `git pull`. A host that doesn't have `sysup` yet gets it from its first update by hand: `git pull --ff-only && nrs && hms`.
 
+Each step prints a `==> ` line (`==> pull`, `==> nixos`, `==> home`, `==> firmware`). On a host with painel, `sysup` runs as a [painel job](https://github.com/thiagokimo/nix-painel#jobs), so painel's jobs panel and HUD show which step it's on and how it ended.
+
+To update every host at once, from a laptop or the desktop:
+
+```sh
+sysup all              # this host and every other one that's online and lets it log in
+sysup t14s pi          # only those
+```
+
+It starts one painel job per host (`sysup-t14s`, `sysup-pi`…), each in the background in its own tmux session: `sysup` here, `ssh -tA <host> sysup` for the others. painel follows them all, and shows `⌨ password?` on a job waiting for its sudo password. Enter on a job watches it live and takes the password, `ctrl+b d` goes back to painel; `o` shows a finished job's output, `x` dismisses it. It's also in painel's scripts as `sysup-all` (`sua`). From a terminal, `painel job list` and `painel job attach <name>` do the same.
+
 ### Updating the Flake Inputs
 
 `flake.lock` is shared by every host, so it changes in one place, by hand, through a PR, and reaches the other hosts with `sysup`. On a laptop with `main` checked out:
@@ -320,7 +331,7 @@ Neovim configured declaratively through Nixvim, and set as the default editor wi
   - `tree`: Tree view via `eza --icons=always --tree --no-quotes`
   - `cat` and `man`: Syntax-highlighted output via `bat`
   - `fwup`: Firmware updates via `firmware-update`
-  - `sysup` (a script, not an alias): `git pull --ff-only`, `nh os switch`, `nh home switch` and `firmware-update -y --no-reboot-check`
+  - `sysup` (a script, not an alias): `git pull --ff-only`, `nh os switch`, `nh home switch` and `firmware-update -y --no-reboot-check`; `sysup all` runs it on every host at once, followed in painel
 - **Starship Prompt**: Styled like the Noctalia bar islands: host, directory, Git branch and status, and Nix shell, with command duration and time on the right. Locally the host is a quiet island; over SSH it becomes a solid pill in the host's accent.
 
 ### Kitty (`features/desktop/kitty.nix`)
