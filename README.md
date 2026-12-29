@@ -193,17 +193,17 @@ Each host is defined in `hosts/<host>/default.nix`: its system, display, accent,
 
 `sysup` brings a host up to date with `main` in one command. It refuses to start with uncommitted changes in `~/.config/nix-config`, and stops at the first step that fails:
 
-1. `git pull --ff-only` in `~/.config/nix-config`
+1. `git pull --ff-only` in `~/.config/nix-config`, over HTTPS: the repository is public, so the pull needs no SSH key and never stops for a passphrase (the remote keeps its SSH address for pushing)
 2. `nh os switch` (asks for the sudo password)
 3. `nh home switch`
 4. `firmware-update -y --no-reboot-check`: installs firmware updates but never reboots, so a session or a CI job isn't cut off; they install at the next reboot
 
 ```sh
 sysup                  # on the host itself
-ssh -tA t14s sysup     # on another host, over Tailscale
+ssh -t t14s sysup      # on another host, over Tailscale
 ```
 
-It's a script rather than a zsh alias, so it also runs in a non-interactive SSH command. `-t` gives `nh` a terminal for the sudo prompt, and `-A` forwards the SSH agent for the `git pull`. A host that doesn't have `sysup` yet gets it from its first update by hand: `git pull --ff-only && nrs && hms`.
+It's a script rather than a zsh alias, so it also runs in a non-interactive SSH command. `-t` gives `nh` a terminal for the sudo prompt. A host that doesn't have `sysup` yet gets it from its first update by hand: `git pull --ff-only && nrs && hms`.
 
 Each step prints a `==> ` line (`==> pull`, `==> nixos`, `==> home`, `==> firmware`). On a host with painel, `sysup` runs as a [painel job](https://github.com/thiagokimo/nix-painel#jobs), so painel's jobs panel and HUD show which step it's on and how it ended.
 
@@ -214,7 +214,7 @@ sysup all              # this host and every other one that's online and lets it
 sysup t14s pi          # only those
 ```
 
-It starts one painel job per host (`sysup-t14s`, `sysup-pi`…), each in the background in its own tmux session: `sysup` here, `ssh -tA <host> sysup` for the others. painel follows them all, and shows `⌨ password?` on a job waiting for its sudo password. Enter on a job watches it live and takes the password, `ctrl+b d` goes back to painel; `o` shows a finished job's output, `x` dismisses it. It's also in painel's scripts as `sysup-all` (`sua`). From a terminal, `painel job list` and `painel job attach <name>` do the same.
+It starts one painel job per host (`sysup-t14s`, `sysup-pi`…), each in the background in its own tmux session: `sysup` here, `ssh -t <host> sysup` for the others. painel follows them all, and shows `⌨ password?` on a job waiting for its sudo password. Enter on a job watches it live and takes the password, `ctrl+b d` goes back to painel; `o` shows a finished job's output, `x` dismisses it. It's also in painel's scripts as `sysup-all` (`sua`). From a terminal, `painel job list` and `painel job attach <name>` do the same.
 
 ### Updating the Flake Inputs
 
@@ -280,7 +280,7 @@ System capabilities provided by features:
 - **PipeWire & WirePlumber (`features/audio.nix`)**:
   PipeWire with WirePlumber session management, 32-bit ALSA support, PulseAudio emulation (`pactl`) and JACK, plus `wiremix` and `pavucontrol` as mixers.
 - **Bluetooth (`features/bluetooth.nix`)**: Powered on at boot, with `bluetui` in the terminal and the blueman applet on the desktop.
-- **Firmware (`features/firmware`)**: `fwupd` with a `firmware-update` helper (`fwup` alias) that refreshes metadata, checks and installs updates, and `sysup`, which pulls this repository, rebuilds NixOS and Home Manager and then installs firmware updates without rebooting. It's a script, so it also runs over SSH: `ssh -tA t14s sysup`.
+- **Firmware (`features/firmware`)**: `fwupd` with a `firmware-update` helper (`fwup` alias) that refreshes metadata, checks and installs updates, and `sysup`, which pulls this repository, rebuilds NixOS and Home Manager and then installs firmware updates without rebooting. It's a script, so it also runs over SSH: `ssh -t t14s sysup`.
 - **painel (`features/painel`)**: My terminal home screen, from [nix-painel](https://github.com/thiagokimo/nix-painel): tools, scripts (`sysup`, firmware checks, `vwbackup`), projects and links in one place. Its config is generated here, in the Stylix colors with the host's accent, and it opens in kitty on the first workspace when Hyprland starts. Chrome's startup, home and new tab page is painel's start page, which nix-painel writes from the same settings: the same panels, prompt and keys, with tools, scripts and projects opening in kitty through `launch:` links that only run what painel lists. Only Chrome's policies live here.
 - **GitHub Actions Runners (`features/github-runners.nix`)**:
   One runner service per repository. On `t14`, a timer checks every 2 minutes whether `t14s` is reachable over Tailscale, starts the ephemeral standby runners after 10 minutes of outage, and stops them once `t14s` returns, without interrupting a running job.
