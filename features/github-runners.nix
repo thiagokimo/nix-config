@@ -121,13 +121,14 @@ in {
       {
         services.github-runners = lib.mapAttrs mkRunner runners;
 
-        users.users = lib.mapAttrs' (repo: _:
-          lib.nameValuePair (userFor repo) {
-            isSystemUser = true;
-            group = userFor repo;
-            description = "GitHub Actions runners for ${repo}";
-          })
-        runners;
+        users.users =
+          lib.mapAttrs' (repo: _:
+            lib.nameValuePair (userFor repo) {
+              isSystemUser = true;
+              group = userFor repo;
+              description = "GitHub Actions runners for ${repo}";
+            })
+          runners;
         users.groups = lib.mapAttrs' (repo: _: lib.nameValuePair (userFor repo) {}) runners;
 
         # Jobs run nix, and allowed-users only lists the main user.

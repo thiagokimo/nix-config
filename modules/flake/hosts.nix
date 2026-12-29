@@ -24,26 +24,28 @@
 
   homeName = name: "${vars.user.name}@${name}";
 in {
-  flake.nixosConfigurations = lib.mapAttrs (name: host:
-    inputs.nixpkgs.lib.nixosSystem {
-      modules =
-        [
-          {
-            nixpkgs.hostPlatform = host.system;
-            networking.hostName = name;
-          }
-          host.nixos
-        ]
-        ++ featureModules "nixos" name host;
-    })
-  vars.hosts;
+  flake.nixosConfigurations =
+    lib.mapAttrs (name: host:
+      inputs.nixpkgs.lib.nixosSystem {
+        modules =
+          [
+            {
+              nixpkgs.hostPlatform = host.system;
+              networking.hostName = name;
+            }
+            host.nixos
+          ]
+          ++ featureModules "nixos" name host;
+      })
+    vars.hosts;
 
-  flake.homeConfigurations = lib.mapAttrs' (name: host:
-    lib.nameValuePair (homeName name) (inputs.home-manager.lib.homeManagerConfiguration {
-      pkgs = inputs.nixpkgs.legacyPackages.${host.system};
-      modules = [{host.name = name;}] ++ featureModules "homeManager" name host;
-    }))
-  vars.hosts;
+  flake.homeConfigurations =
+    lib.mapAttrs' (name: host:
+      lib.nameValuePair (homeName name) (inputs.home-manager.lib.homeManagerConfiguration {
+        pkgs = inputs.nixpkgs.legacyPackages.${host.system};
+        modules = [{host.name = name;}] ++ featureModules "homeManager" name host;
+      }))
+    vars.hosts;
 
   perSystem = {
     pkgs,

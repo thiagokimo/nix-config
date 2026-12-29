@@ -279,9 +279,9 @@ in {
     # SSH windows are titled "<icon> <host> · …" (see zsh.nix); their border
     # takes that host's accent instead of the rotating gradient.
     luaSshRules = lib.concatStringsSep "\n" (lib.mapAttrsToList (name: host: let
-      accent = c.${host.accent};
-    in "hl.window_rule({ name = \"ssh-${name}\", match = { title = \"^${host.icon} ${name} · .*\" }, border_color = \"${rgba accent "ff"} ${rgba accent "66"}\" })")
-    vars.hosts);
+        accent = c.${host.accent};
+      in "hl.window_rule({ name = \"ssh-${name}\", match = { title = \"^${host.icon} ${name} · .*\" }, border_color = \"${rgba accent "ff"} ${rgba accent "66"}\" })")
+      vars.hosts);
   in {
     # noctalia draws the stylix wallpaper itself, so hyprpaper is redundant
     stylix.targets.hyprland.hyprpaper.enable = false;
