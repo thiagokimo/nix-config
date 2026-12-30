@@ -1,4 +1,4 @@
-# AI development tools: Claude Code.
+# AI development tools: Claude Code and OpenCode.
 {
   flake.modules.homeManager.ai = {pkgs, ...}: {
     home.packages = [
@@ -10,5 +10,16 @@
         CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 exec ${pkgs.claude-code}/bin/claude "$@"
       '')
     ];
+
+    # OpenCode reaches Claude through its "Claude Agent" integration, which
+    # drives the Claude Code CLI with its own `claude auth login`, so it uses
+    # the Claude subscription without API keys. Putting claude-code on
+    # OpenCode's PATH keeps that working when it is launched outside a shell.
+    # Connect once per machine: `opencode auth login claude-agent`.
+    # https://opencode.ai/docs/providers
+    programs.opencode = {
+      enable = true;
+      extraPackages = [pkgs.claude-code];
+    };
   };
 }
