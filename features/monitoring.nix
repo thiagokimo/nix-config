@@ -275,6 +275,16 @@ in {
 
     systemd.services."notify-failure@" = {
       description = "Push the failure of %i to ntfy";
+      # Without the default dependencies, which would make it require
+      # sysinit.target: a unit that fails during early boot, before
+      # sysinit.target, would then start sysinit.target again, and with it
+      # the units it wants. systemd 262's systemd-coredumpd skips itself
+      # there and its register unit fails, so the boot looped on those two
+      # and never got further (t14s, 2026-12-29). Ordered and stopped like
+      # the units that do have them, at shutdown.
+      unitConfig.DefaultDependencies = false;
+      conflicts = ["shutdown.target"];
+      before = ["shutdown.target"];
       serviceConfig = {
         Type = "oneshot";
         ExecStart = "${lib.getExe notify} %i";
