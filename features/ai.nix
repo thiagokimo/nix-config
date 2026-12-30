@@ -15,11 +15,15 @@
     # drives the Claude Code CLI with its own `claude auth login`, so it uses
     # the Claude subscription without API keys. Putting claude-code on
     # OpenCode's PATH keeps that working when it is launched outside a shell.
-    # Connect once per machine: `opencode auth login claude-agent`.
+    # Connect once per machine: `opencode auth login claude-agent`. An
+    # `opencode.jsonc` OpenCode created would override the managed
+    # `opencode.json`, so delete it.
     # https://opencode.ai/docs/providers
     programs.opencode = {
       enable = true;
       extraPackages = [pkgs.claude-code];
+      # The newest Opus that Claude Agent lists (`opencode models`).
+      settings.model = "claude-agent/claude-opus-5-6";
     };
   };
 }
