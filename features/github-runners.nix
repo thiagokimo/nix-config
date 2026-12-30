@@ -18,6 +18,9 @@
   runnersByHost = {
     t14s = {
       nix-config = {};
+      # Only for the Tangled mirror (.github/workflows/tangled-mirror.yml in
+      # nix-painel).
+      nix-painel = {};
       pixel-pong = {
         extraLabels = ["t14s" "pixel-pong"];
         # Two jobs at a time. Each replica gives the Firebase emulators in its
@@ -76,6 +79,10 @@
   # stopped getting answers to, refusing jobs as "user '62099'".
   userFor = repo: "github-runner-${repo}";
 
+  # Repositories whose tangled-mirror.yml pushes to Tangled from these runners,
+  # over SSH.
+  tangledMirrors = ["nix-config" "nix-painel"];
+
   mkRunner = repo: options:
     {
       enable = true;
@@ -119,7 +126,12 @@ in {
   in
     lib.mkMerge [
       {
-        services.github-runners = lib.mapAttrs mkRunner runners;
+        services.github-runners =
+          lib.mapAttrs (repo: options:
+            mkRunner repo options
+            # The runner's PATH has git but not ssh.
+            // lib.optionalAttrs (lib.elem repo tangledMirrors) {extraPackages = [pkgs.openssh];})
+          runners;
 
         users.users =
           lib.mapAttrs' (repo: _:
