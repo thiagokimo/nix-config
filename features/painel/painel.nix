@@ -84,6 +84,12 @@ in {
             desc = "Claude Code";
             cmd = ["claude"];
           }
+          {
+            name = "opencode";
+            alias = "oc";
+            desc = "OpenCode";
+            cmd = ["opencode"];
+          }
         ];
 
         # From features/firmware/update-script.nix. They pause at the end so
@@ -140,6 +146,11 @@ in {
               name = "claude";
               key = "c";
               cmd = ["claude"];
+            }
+            {
+              name = "opencode";
+              key = "o";
+              cmd = ["opencode"];
             }
           ];
           alt = ["yazi"];
