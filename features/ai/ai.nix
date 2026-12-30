@@ -22,8 +22,31 @@
     programs.opencode = {
       enable = true;
       extraPackages = [pkgs.claude-code];
-      # The newest Opus that Claude Agent lists (`opencode models`).
-      settings.model = "claude-agent/claude-opus-5-6";
+      settings = {
+        # The newest Opus that Claude Agent lists (`opencode models`).
+        model = "claude-agent/claude-opus-5-6";
+        # OpenCode allows every command by default and has no counterpart to
+        # Claude Code's auto-mode classifier, so ask before the destructive
+        # Firebase commands its rules soft-block. The last matching rule wins.
+        # https://opencode.ai/docs/permissions
+        permissions = [
+          {
+            action = "shell";
+            resource = "firebase deploy *";
+            effect = "ask";
+          }
+          {
+            action = "shell";
+            resource = "firebase firestore:delete *";
+            effect = "ask";
+          }
+        ];
+      };
+      # Point OpenCode at Claude Code's memory files, so both tools share one
+      # store. Project CLAUDE.md files need nothing: OpenCode reads them where
+      # there is no AGENTS.md.
+      context = ./opencode-agents.md;
+      validateFiles.config = true;
     };
   };
 }
