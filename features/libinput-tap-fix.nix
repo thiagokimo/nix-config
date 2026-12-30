@@ -3,7 +3,8 @@
 # 1.33.1): a touch that libinput marked as a palm and that goes back to
 # hovering trips the assertion `tp->tap.nfingers_down <= tp->nfingers_down`,
 # which aborts Hyprland, and Hyprland restarts in safe mode. It hit the t14's
-# SynPS/2 touchpad twice.
+# SynPS/2 touchpad twice. The bug is not specific to PS/2 touchpads, so the
+# framework lists this feature too.
 # Remove this feature once nixpkgs-weekly has libinput 1.33.1 or later; the
 # assertion below fails the build when that happens.
 # Home Manager is standalone and runs Hyprland from its own pkgs, so the
