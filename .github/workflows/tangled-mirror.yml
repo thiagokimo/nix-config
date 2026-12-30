@@ -4,7 +4,10 @@ name: Mirror to Tangled
 # stays the primary remote: the Tangled copy is force-pushed, so anything
 # committed there directly is overwritten.
 #
-# Runs on a GitHub-hosted runner, so the mirror doesn't depend on t14s.
+# Runs on the repository's self-hosted runner on t14s, which starts faster
+# than a GitHub-hosted one; while t14s is down the mirror waits in the queue.
+# The key and known_hosts live in the job's temporary directory, never in the
+# runner's home.
 #
 # Setup, once per repository:
 #   - secret TANGLED_SSH_KEY: a private key whose public half is added to the
@@ -28,7 +31,7 @@ jobs:
   mirror:
     name: Push to Tangled
     if: vars.TANGLED_URL != ''
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, t14s]
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v5
@@ -41,11 +44,11 @@ jobs:
           TANGLED_URL: ${{ vars.TANGLED_URL }}
           BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          install -d -m 0700 ~/.ssh
-          printf '%s\n' "$TANGLED_SSH_KEY" > ~/.ssh/tangled
-          chmod 0600 ~/.ssh/tangled
+          dir=$(mktemp -d "$RUNNER_TEMP/tangled.XXXXXX")
+          trap 'rm -rf "$dir"' EXIT
+          (umask 077 && printf '%s\n' "$TANGLED_SSH_KEY" > "$dir/key")
           # Pinned host key, so the push fails rather than trusting a new one.
-          echo 'tangled.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII2UShEm/FFPmYZUizaPnIqOJuynoCQpcLhl5PPHd02n' > ~/.ssh/known_hosts
-          export GIT_SSH_COMMAND='ssh -i ~/.ssh/tangled -o IdentitiesOnly=yes'
+          echo 'tangled.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII2UShEm/FFPmYZUizaPnIqOJuynoCQpcLhl5PPHd02n' > "$dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $dir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$dir/known_hosts -o StrictHostKeyChecking=yes"
           git push --force "$TANGLED_URL" "refs/remotes/origin/$BRANCH:refs/heads/$BRANCH"
           git push --force "$TANGLED_URL" --tags
