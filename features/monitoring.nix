@@ -193,9 +193,17 @@ in {
       text =
         ''
           unit="$1"
-          logs=$(journalctl --unit "$unit" --lines 15 --no-pager --output cat | cut -c 1-200)
+          # systemd 262's coredump units: systemd-coredumpd skips itself where
+          # its requirements aren't met, and then systemd-coredump-register,
+          # bound to it, fails at every boot and switch. Nothing to act on.
+          # They're skipped here: a drop-in can't take OnFailure= away again.
+          case "$unit" in
+            systemd-coredumpd | systemd-coredump-register) exit 0 ;;
+          esac
+          # In early boot the log may not be readable yet; the alert still goes.
+          logs=$(journalctl --unit "$unit" --lines 15 --no-pager --output cat 2>&1 | cut -c 1-200) || logs=""
           send() {
-            curl --fail --silent --show-error --connect-timeout 5 --max-time 15 --retry 3 \
+            curl --fail --silent --show-error --connect-timeout 5 --max-time 15 \
               --header "Title: $unit failed on ${self}" \
               --header "Priority: 4" \
               --header "Tags: warning" \
@@ -207,17 +215,31 @@ in {
           if watches
           then ''
               body="''${logs:-(no log lines)}"
-              if ! send "http://${address}:${toString ntfyPort}" "$body"; then
+              deliver() {
+                send "http://${address}:${toString ntfyPort}" "$body" && return
                 echo "ntfy on ${server} didn't take it; posting to this host's own ntfy" >&2
                 send "http://127.0.0.1:${toString ntfyPort}" "$body
 
             (Sent by ${self}'s own ntfy: ntfy on ${server} didn't answer.)"
-              fi
+              }
           ''
           else ''
-            send "http://${address}:${toString ntfyPort}" "''${logs:-(no log lines)}"
+            deliver() {
+              send "http://${address}:${toString ntfyPort}" "''${logs:-(no log lines)}"
+            }
           ''
-        );
+        )
+        # A unit that fails in early boot calls this before the network or
+        # ntfy are up, so it tries again every 10 seconds for about three
+        # minutes, each time with the fallback too, instead of giving up.
+        + ''
+          for _ in $(seq 18); do
+            deliver && exit 0
+            sleep 10
+          done
+          echo "no ntfy took the alert in three minutes" >&2
+          exit 1
+        '';
     };
 
     dropIns = pkgs.symlinkJoin {
@@ -283,6 +305,8 @@ in {
       # and never got further (t14s, 2026-12-29). Ordered and stopped like
       # the units that do have them, at shutdown.
       unitConfig.DefaultDependencies = false;
+      # Only ordered after the local file systems, which pulls nothing in.
+      after = ["local-fs.target"];
       conflicts = ["shutdown.target"];
       before = ["shutdown.target"];
       serviceConfig = {
